@@ -1,0 +1,42 @@
+name: Data Validation Pipeline
+on: [push, workflow_dispatch]
+jobs:
+  data-validation:
+    strategy:
+        matrix: 
+            dataset: ['sales', 'users', 'inventory']
+            strict_mode: [false]
+            include:
+                - strict_mode: true
+                  dataset: 'sales'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run Data Validation Checks
+        continue-on-error: ${{ matrix.dataset == 'inventory'}}
+        run: |
+          echo "Validating dataset: ${{ matrix.dataset }} (Strict Mode: ${{ matrix.strict_mode }})"
+          if [ "${{ matrix.dataset }}" = "inventory" ]; then
+            echo "::error::Validation failed for inventory!"
+            exit 1
+          fi
+
+  trigger_etl:
+    needs: data-validation
+    if: success()
+    uses: ./.github/workflows/reusable-etl.yml
+    with:
+      dataset_name: 'sales'
+      target_env: 'staging'
+    secrets:
+      DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
+
+  pipeline-audit:
+    needs: [data-validation, trigger_etl]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Summary step
+        run: |
+                  echo "### ⚠️ Data Pipeline Failure Report" >> $GITHUB_STEP_SUMMARY
+                  echo "One or more critical jobs in the pipeline failed." >> $GITHUB_STEP_SUMMARY
+                  echo "Please inspect the job logs for **data-validation** or **trigger_etl**." >> $GITHUB_STEP_SUMMARY

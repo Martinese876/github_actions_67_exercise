@@ -1,0 +1,63 @@
+name: ETL blueprint
+on:
+  workflow_call:
+    inputs:
+      dataset_name:
+        description: Dataset name - string
+        required: true
+        type: string
+      target_env:
+        description: String, e.g., 'staging' or 'production'.
+        required: true
+        type: string
+    outputs:
+      rows_processed:
+        description: Rows processed by the Python step
+        value: ${{ jobs.python-runner.outputs.job_outcome }}
+    secrets:
+      DB_CONNECTION_STRING: 
+        required: true
+jobs:
+  python-runner:
+    outputs:
+      job_outcome: ${{ steps.etl_runner_step_id.outputs.step_outcome }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target_env }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cache Virtualenv
+        id: cache-env
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+      
+      - name: Set up Virtual environment
+        if: steps.cache-env.outputs.cache-hit != 'true'
+        run: python -m venv .venv
+      
+      - name: Install dependencies
+        if: steps.cache-env.outputs.cache-hit != 'true'
+        run: |
+          pip install -r requirements.txt
+        
+      - name: Run ETL script
+        id: etl_runner_step_id
+        env:
+          DATASET_NAME: ${{ inputs.dataset_name }}
+          ENVIRONMENT: ${{ inputs.target_env }}
+          DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
+        run: |
+          source .venv/bin/activate
+          python etl_processor.py 
+
