@@ -1,9 +1,16 @@
 name: Data Validation Pipeline
-on: [push, workflow_dispatch]
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
 jobs:
   data-validation:
     strategy:
-        matrix: 
+        max-parallel: 1
+        matrix:
             dataset: ['sales', 'users', 'inventory']
             strict_mode: [false]
             include:
@@ -37,6 +44,6 @@ jobs:
     steps:
       - name: Summary step
         run: |
-                  echo "### ⚠️ Data Pipeline Failure Report" >> $GITHUB_STEP_SUMMARY
-                  echo "One or more critical jobs in the pipeline failed." >> $GITHUB_STEP_SUMMARY
-                  echo "Please inspect the job logs for **data-validation** or **trigger_etl**." >> $GITHUB_STEP_SUMMARY
+          echo "### ⚠️ Data Pipeline Failure Report" >> $GITHUB_STEP_SUMMARY
+          echo "One or more critical jobs in the pipeline failed." >> $GITHUB_STEP_SUMMARY
+          echo "Please inspect the job logs for **data-validation** or **trigger_etl**." >> $GITHUB_STEP_SUMMARY
